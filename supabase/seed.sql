@@ -1,50 +1,68 @@
--- Run only after applying migrations. Contains sample project records for
--- screen verification; it does not create fictitious users or client identities.
+-- Optional, clearly labelled sample records for verifying the admin portal.
 do $$
 declare
   test_project uuid := gen_random_uuid();
-  test_lead uuid := gen_random_uuid();
-  test_estimate uuid := gen_random_uuid();
-  test_change uuid := gen_random_uuid();
-  test_task uuid := gen_random_uuid();
-  test_milestone uuid := gen_random_uuid();
-  test_update uuid := gen_random_uuid();
-  test_bid uuid := gen_random_uuid();
-  test_payment uuid := gen_random_uuid();
-  today date := (now() at time zone 'America/Toronto')::date;
 begin
-  insert into public.projects (id, name, address, status, start_date, target_completion)
-  values (test_project, 'TEST PROJECT — DELETE ME', 'Brampton, Ontario', 'construction_started', today, today + 30);
-  insert into public.project_financials (project_id, budget, outstanding)
-  values (test_project, 25000, 10000);
+  insert into public.projects (
+    id, title, client_name, client_email, service_type, status, city, address,
+    budget, start_date, end_date, description, notes
+  ) values (
+    test_project, 'TEST PROJECT - DELETE ME', 'Test Client', 'portal-test@example.invalid',
+    'Bathroom renovation', 'construction_started', 'Brampton', 'Test address',
+    25000, current_date, current_date + 30, 'Sample project record for portal verification.',
+    'This is test data and should be removed after verification.'
+  );
 
-  insert into public.estimates (id, project_id, title, description, amount, status, valid_until)
-  values (test_estimate, test_project, 'Bathroom renovation estimate', 'Sample estimate for the test project.', 25000, 'accepted', current_date + 30);
-  insert into public.change_orders (id, project_id, title, description, amount, status)
-  values (test_change, test_project, 'Additional vanity lighting', 'Add two vanity sconces to the bathroom scope.', 650, 'pending');
-  insert into public.tasks (id, project_id, title, description, type, status, assigned_to_email, due_date)
-  values (test_task, test_project, 'Install bathroom tile', 'Install floor tile after waterproofing inspection.', 'task', 'open', 'replace-with-your-subcontractor-email@example.com', current_date + 5);
-  insert into public.milestones (id, project_id, title, description, due_date, status)
-  values (test_milestone, test_project, 'Waterproofing inspection', 'Confirm waterproofing before tile installation.', today + 3, 'upcoming');
-  insert into public.project_updates (id, project_id, title, body)
-  values (test_update, test_project, 'Work underway', 'Sample daily log entry for verifying the client progress view.');
-  insert into public.cost_entries (project_id, description, category, amount, incurred_on)
+  insert into public.estimates (project_id, title, status, line_items, total, notes)
+  values (
+    test_project, 'Test bathroom estimate', 'draft',
+    '[{"description":"Sample materials","quantity":1,"unit_price":5000}]'::jsonb,
+    5000, 'Sample estimate'
+  );
+
+  insert into public.change_orders (project_id, title, description, amount, status, requested_date)
+  values (
+    test_project, 'Test change order', 'Sample scope change', 250,
+    'pending', current_date
+  );
+
+  insert into public.tasks (project_id, type, title, description, status, priority, due_date)
+  values (
+    test_project, 'task', 'Test installation task', 'Sample task for portal verification.',
+    'todo', 'normal', current_date + 5
+  );
+
+  insert into public.milestones (project_id, title, start_date, end_date, status, notes)
+  values (
+    test_project, 'Test inspection', current_date + 2, current_date + 3,
+    'upcoming', 'Sample milestone'
+  );
+
+  insert into public.project_updates (project_id, update_date, notes, photo_urls)
+  values (test_project, current_date, 'Sample daily log entry.', '{}');
+
+  insert into public.cost_entries (project_id, date, category, vendor, description, amount)
   values
-    (test_project, 'Tile and setting materials', 'materials', 2400, today),
-    (test_project, 'Site labour', 'labor', 1800, today),
-    (test_project, 'Plumbing rough-in', 'subcontractor', 1250, today),
-    (test_project, 'Tile saw rental', 'equipment', 125, today),
-    (test_project, 'Waste disposal', 'other', 95, today);
-  insert into public.bids (id, project_id, trade, description, subcontractor_email)
-  values (test_bid, test_project, 'Electrical', 'Bathroom lighting and fan work.', 'replace-with-your-subcontractor-email@example.com');
-  insert into public.payments (id, project_id, description, amount, due_date, status)
-  values (test_payment, test_project, 'Construction progress payment', 7500, today + 10, 'pending');
-  insert into public.time_entries (user_id, project_id, clock_in, clock_out, notes)
-  select id, test_project, now() - interval '4 hours', now() - interval '1 hour', 'Sample completed shift for time reporting.'
-  from auth.users where lower(email) = 'jbdstarr@outlook.com' limit 1;
-  insert into public.leads (id, name, email, project_type, message, status)
-  values (test_lead, 'Portal test inquiry', 'portal-test@example.invalid', 'Bathroom renovation', 'Sample lead for verifying the lead inbox.', 'new');
-  insert into public.messages (project_id, sender_id, body)
-  select test_project, id, 'Sample project conversation message for portal verification.'
-  from auth.users where lower(email) = 'jbdstarr@outlook.com' limit 1;
+    (test_project, current_date, 'materials', 'Test supplier', 'Sample materials', 500),
+    (test_project, current_date, 'labor', 'Test crew', 'Sample labor', 300);
+
+  insert into public.bids (
+    project_id, trade, subcontractor_name, subcontractor_email,
+    amount, status, requested_date, notes
+  ) values (
+    test_project, 'Electrical', 'Test Subcontractor', 'portal-test@example.invalid',
+    null, 'requested', current_date, 'Test bid request'
+  );
+
+  insert into public.payments (project_id, amount, description, status, due_date, method)
+  values (test_project, 1000, 'Test progress payment', 'pending', current_date + 10, 'bank transfer');
+
+  insert into public.leads (
+    full_name, email, phone, city, service_needed, budget_range,
+    description, status, source
+  ) values (
+    'Test inquiry', 'portal-test@example.invalid', null, 'Brampton',
+    'Bathroom renovation', '$20,000-$30,000', 'Sample lead for portal verification.',
+    'new', 'test seed'
+  );
 end $$;

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import {
   ArrowDownRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight,
   CircleDollarSign, ClipboardList, Clock3, FileText, Hammer, Home, LogOut,
-  Menu, MessageSquare, Plus, Send, ShieldCheck, Users, X,
+  Menu, MessageSquare, Plus, Send, Users, X,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -19,7 +19,7 @@ const adminNav: NavItem[] = [
   { label: 'Estimates', icon: FileText }, { label: 'Bids', icon: ClipboardList },
   { label: 'Time', icon: Clock3 }, { label: 'Payments', icon: CircleDollarSign },
   { label: 'Leads', icon: Users }, { label: 'Calendar', icon: CalendarDays },
-  { label: 'Reviews', icon: ShieldCheck }, { label: 'Notifications', icon: Bell },
+  { label: 'Notifications', icon: Bell },
 ]
 const clientNav: NavItem[] = [
   { label: 'My project', icon: Home }, { label: 'Daily logs', icon: ClipboardList },
@@ -43,7 +43,7 @@ function App() {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { setProfile(null); setLoading(false); return }
     const { data, error: profileError } = await supabase
-      .from('profiles').select('id,email,full_name,role').eq('id', session.user.id).single()
+      .from('profiles').select('id,email,name,role').eq('id', session.user.id).single()
     if (profileError) {
       setError(profileError.message)
       setProfile(null)
@@ -150,11 +150,11 @@ function Portal({ profile, onSignOut }: { profile: Profile; onSignOut: () => voi
   const refreshData = () => setRefresh(n => n + 1)
 
   useEffect(() => {
-    if (!supabase || role !== 'admin' || page !== 'Notifications' || !notifications.some(row => row.read === false)) return
-    void supabase.from('notifications').update({ read: true }).eq('read', false)
+    if (!supabase || role !== 'admin' || page !== 'Notifications' || !notifications.some(row => row.is_read === false)) return
+    void supabase.from('notifications').update({ is_read: true }).eq('is_read', false)
       .then(({ error: updateError }) => {
         if (updateError) setNotificationError(updateError.message)
-        else setNotifications(rows => rows.map(row => ({ ...row, read: true })))
+        else setNotifications(rows => rows.map(row => ({ ...row, is_read: true })))
       })
   }, [notifications, page, role])
 
@@ -184,11 +184,11 @@ function Portal({ profile, onSignOut }: { profile: Profile; onSignOut: () => voi
       <p className="nav-caption">{role === 'admin' ? 'WORKSPACE' : role === 'client' ? 'YOUR PROJECT' : 'YOUR WORK'}</p>
       <nav>{nav.map(item => <button key={item.label} className={`nav-link ${page === item.label ? 'active' : ''}`} onClick={() => navigatePage(item.label)}>
         <item.icon size={18} strokeWidth={1.7} />{item.label}
-        {item.label === 'Bids' && notifications.some(n => n.type === 'bid_submitted' && n.read === false) && <span className="nav-badge">!</span>}
+        {item.label === 'Bids' && notifications.some(n => n.type === 'bid_received' && n.is_read === false) && <span className="nav-badge">!</span>}
       </button>)}</nav>
       <div className="sidebar-bottom">
-        {role === 'admin' && <button className="nav-link" onClick={() => navigatePage('Notifications')}><Bell size={18} />Notifications{notifications.filter(row => row.read === false).length > 0 && <span className="count-badge">{notifications.filter(row => row.read === false).length}</span>}</button>}
-        <div className="profile-chip"><span className="avatar">{profile.full_name?.slice(0, 1).toUpperCase() || profile.email.slice(0, 1).toUpperCase()}</span><div><strong>{profile.full_name || profile.email}</strong><small>{role === 'subcontractor' ? 'Subcontractor' : role[0].toUpperCase() + role.slice(1)}</small></div><button title="Sign out" className="icon-button" onClick={onSignOut}><LogOut size={17} /></button></div>
+        {role === 'admin' && <button className="nav-link" onClick={() => navigatePage('Notifications')}><Bell size={18} />Notifications{notifications.filter(row => row.is_read === false).length > 0 && <span className="count-badge">{notifications.filter(row => row.is_read === false).length}</span>}</button>}
+        <div className="profile-chip"><span className="avatar">{profile.name?.slice(0, 1).toUpperCase() || profile.email.slice(0, 1).toUpperCase()}</span><div><strong>{profile.name || profile.email}</strong><small>{role === 'subcontractor' ? 'Subcontractor' : role[0].toUpperCase() + role.slice(1)}</small></div><button title="Sign out" className="icon-button" onClick={onSignOut}><LogOut size={17} /></button></div>
       </div>
     </aside>
     {mobileOpen && <button aria-label="Close navigation" className="scrim" onClick={() => setMobileOpen(false)} />}
@@ -196,7 +196,7 @@ function Portal({ profile, onSignOut }: { profile: Profile; onSignOut: () => voi
       <header className="topbar">
         <button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={21} /></button>
         <div><p className="breadcrumb">JBD STARR <span>/</span> {page.toUpperCase()}</p><h1>{page}</h1></div>
-        <div className="topbar-right">{role === 'admin' && <button className="icon-button notification-button" aria-label={`${notifications.filter(row => row.read === false).length} unread notifications`} onClick={() => navigatePage('Notifications')}><Bell size={19} />{notifications.some(row => row.read === false) && <i />}</button>}<span className="topbar-date">{new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Toronto' }).format(new Date())}</span></div>
+        <div className="topbar-right">{role === 'admin' && <button className="icon-button notification-button" aria-label={`${notifications.filter(row => row.is_read === false).length} unread notifications`} onClick={() => navigatePage('Notifications')}><Bell size={19} />{notifications.some(row => row.is_read === false) && <i />}</button>}<span className="topbar-date">{new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Toronto' }).format(new Date())}</span></div>
       </header>
       <div className="content-area">
         {role === 'admin' && page === 'Notifications' && notificationError && <ErrorBanner message={notificationError} />}
@@ -233,7 +233,7 @@ function useRows(table: string, select = '*', refresh = 0, filters: [string, str
 }
 
 function AdminPage({ page, profile, refresh, refreshData, notifications }: { page: string; profile: Profile; refresh: number; refreshData: () => void; notifications: Row[] }) {
-  const { rows: projects } = useRows('projects', '*,project_financials(budget,outstanding)', refresh, [['order', 'created_at', false]])
+  const { rows: projects } = useRows('projects', '*', refresh, [['order', 'created_at', false]])
   const { rows: leads } = useRows('leads', '*', refresh)
   const { rows: bids } = useRows('bids', '*', refresh)
   const { rows: orders } = useRows('change_orders', '*', refresh, [['eq', 'status', 'pending']])
@@ -261,16 +261,15 @@ function AdminPage({ page, profile, refresh, refreshData, notifications }: { pag
     </div>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">CURRENT WORK</p><h3>Projects</h3></div><button className="text-button" onClick={() => setShowForm(true)}>Add project <Plus size={15} /></button></div><ProjectsTable projects={projects.slice(0, 5)} onSelect={setSelectedProject} /></section>
     {notifications.length > 0 && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">ACTIVITY</p><h3>Recent notifications</h3></div></div><NotificationList rows={notifications.slice(0, 4)} /></section>}
-    {showForm && <ProjectForm profile={profile} onClose={() => setShowForm(false)} refreshData={refreshData} />}
+    {showForm && <ProjectForm onClose={() => setShowForm(false)} refreshData={refreshData} />}
   </div>
-  if (page === 'Projects') return <div className="page-stack"><div className="page-actions"><p className="muted">Manage project status, records, budget, and job costs.</p><button className="button button-gold" onClick={() => setShowForm(true)}><Plus size={17} /> New project</button></div><section className="panel"><ProjectsTable projects={projects} onSelect={setSelectedProject} /></section>{showForm && <ProjectForm profile={profile} onClose={() => setShowForm(false)} refreshData={refreshData} />}</div>
-  if (page === 'Leads') return <AdminListPage title="Leads" subtitle="Public consultation requests and their follow-up status." table="leads" refresh={refresh} refreshData={refreshData} columns={['name', 'email', 'phone', 'project_type', 'status', 'created_at']} />
-  if (page === 'Estimates') return <AdminListPage title="Estimates" subtitle="Estimates created for renovation projects." table="estimates" refresh={refresh} refreshData={refreshData} columns={['title', 'amount', 'status', 'valid_until', 'created_at']} />
-  if (page === 'Bids') return <AdminListPage title="Bids" subtitle="Subcontractor proposals. Only administrators can view all bids." table="bids" refresh={refresh} refreshData={refreshData} columns={['trade', 'amount', 'status', 'submitted_at']} />
-  if (page === 'Time') return <AdminListPage title="Time entries" subtitle="Clock-in and clock-out records submitted by subcontractors." table="time_entries" refresh={refresh} refreshData={refreshData} columns={['project_id', 'clock_in', 'clock_out', 'hours', 'notes']} />
-  if (page === 'Payments') return <AdminListPage title="Payments" subtitle="Project payment schedule and receipts." table="payments" refresh={refresh} refreshData={refreshData} columns={['description', 'amount', 'due_date', 'status', 'paid_at']} />
+  if (page === 'Projects') return <div className="page-stack"><div className="page-actions"><p className="muted">Manage project status, records, budget, and job costs.</p><button className="button button-gold" onClick={() => setShowForm(true)}><Plus size={17} /> New project</button></div><section className="panel"><ProjectsTable projects={projects} onSelect={setSelectedProject} /></section>{showForm && <ProjectForm onClose={() => setShowForm(false)} refreshData={refreshData} />}</div>
+  if (page === 'Leads') return <AdminListPage title="Leads" subtitle="Public consultation requests and their follow-up status." table="leads" refresh={refresh} refreshData={refreshData} columns={['full_name', 'email', 'phone', 'service_needed', 'status', 'created_at']} />
+  if (page === 'Estimates') return <AdminListPage title="Estimates" subtitle="Estimates created for renovation projects." table="estimates" refresh={refresh} refreshData={refreshData} columns={['title', 'total', 'status', 'created_at']} />
+  if (page === 'Bids') return <AdminListPage title="Bids" subtitle="Subcontractor proposals. Only administrators can view all bids." table="bids" refresh={refresh} refreshData={refreshData} columns={['trade', 'amount', 'status', 'requested_date']} />
+  if (page === 'Time') return <AdminListPage title="Time entries" subtitle="Clock-in and clock-out records submitted by subcontractors." table="time_entries" refresh={refresh} refreshData={refreshData} columns={['worker_name', 'worker_email', 'clock_in', 'clock_out', 'hours', 'notes']} />
+  if (page === 'Payments') return <AdminListPage title="Payments" subtitle="Project payment schedule and receipts." table="payments" refresh={refresh} refreshData={refreshData} columns={['description', 'amount', 'due_date', 'status', 'paid_date']} />
   if (page === 'Calendar') return <CalendarPage refresh={refresh} />
-  if (page === 'Reviews') return <AdminListPage title="Reviews" subtitle="Only reviews entered by an administrator are shown. No testimonials are fabricated." table="reviews" refresh={refresh} refreshData={refreshData} columns={['client_name', 'rating', 'body', 'published', 'created_at']} />
   return <div className="page-stack"><section className="panel"><div className="panel-heading"><div><p className="eyebrow">INBOX</p><h3>Notifications</h3></div></div><NotificationList rows={notifications} /></section></div>
 }
 
@@ -281,7 +280,7 @@ function StatCard({ title, value, icon: Icon, detail }: { title: string; value: 
 function ProjectsTable({ projects, onSelect }: { projects: Row[]; onSelect: (row: Row) => void }) {
   if (!projects.length) return <EmptyState title="No projects yet" body="Create a project to start organizing the work." />
   return <div className="table-scroll"><table><thead><tr><th>PROJECT</th><th>CLIENT</th><th>STAGE</th><th>START DATE</th><th></th></tr></thead><tbody>
-    {projects.map(project => <tr key={project.id} onClick={() => onSelect(project)} className="clickable-row"><td><strong>{String(project.name ?? 'Untitled')}</strong><small className="table-sub">{String(project.address ?? '—')}</small></td><td>{String(project.client_name ?? '—')}</td><td><span className="status-pill">{stageLabel(String(project.status ?? 'lead_received'))}</span></td><td>{formatDate(String(project.start_date ?? ''))}</td><td><ChevronRight size={17} /></td></tr>)}
+    {projects.map(project => <tr key={project.id} onClick={() => onSelect(project)} className="clickable-row"><td><strong>{String(project.title ?? 'Untitled')}</strong><small className="table-sub">{String(project.address ?? '—')}</small></td><td>{String(project.client_name ?? '—')}</td><td><span className="status-pill">{stageLabel(String(project.status ?? 'lead_received'))}</span></td><td>{formatDate(String(project.start_date ?? ''))}</td><td><ChevronRight size={17} /></td></tr>)}
   </tbody></table></div>
 }
 
@@ -294,12 +293,12 @@ function ProjectDetail({ project, profile, onBack, refresh, refreshData }: { pro
   const { rows: milestones } = useRows('milestones', '*', refresh, [['eq', 'project_id', id]])
   const { rows: projectTimes } = useRows('time_entries', '*', refresh, [['eq', 'project_id', id]])
   const { rows: documents } = useRows('documents', '*', refresh, [['eq', 'project_id', id]])
-  const financialJoin = project.project_financials as Row | Row[] | null
-  const financial = Array.isArray(financialJoin) ? financialJoin[0] : financialJoin
-  const budget = Number(financial?.budget ?? 0)
+  const { rows: projectPayments } = useRows('payments', '*', refresh, [['eq', 'project_id', id]])
+  const budget = Number(project.budget ?? 0)
   const approvedChanges = orders.filter(row => row.status === 'approved').reduce((n, row) => n + Number(row.amount ?? 0), 0)
   const spent = costs.reduce((n, row) => n + Number(row.amount ?? 0), 0)
   const adjustedBudget = budget + approvedChanges
+  const outstanding = projectPayments.filter(row => row.status !== 'paid').reduce((n, row) => n + Number(row.amount ?? 0), 0)
   const categories = ['materials', 'labor', 'subcontractor', 'equipment', 'other']
   const [showForm, setShowForm] = useState('')
   const [editing, setEditing] = useState(false)
@@ -311,28 +310,28 @@ function ProjectDetail({ project, profile, onBack, refresh, refreshData }: { pro
   }
   return <div className="page-stack">
     <button className="back-button" onClick={onBack}>← All projects</button>
-    <div className="detail-title"><div><p className="eyebrow">PROJECT OVERVIEW</p><h2>{String(project.name)}</h2><p>{String(project.address ?? '')}</p></div><button className="button button-light" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit details'}</button></div>
-    {editing && <div className="panel inline-edit"><label>Project stage<select value={String(project.status)} onChange={e => void updateProject('status', e.target.value)}>{PROJECT_STATUS.map(s => <option value={s} key={s}>{stageLabel(s)}</option>)}</select></label><label>Start date<input type="date" defaultValue={String(project.start_date ?? '')} onBlur={e => void updateProject('start_date', e.target.value)} /></label><label>Client name<input defaultValue={String(project.client_name ?? '')} onBlur={e => void updateProject('client_name', e.target.value)} /></label></div>}
-    <div className="stats-grid detail-stats"><StatCard title="Contract budget" value={formatCAD(adjustedBudget)} icon={CircleDollarSign} detail={`${formatCAD(budget)} original + approved changes`} /><StatCard title="Actual cost" value={formatCAD(spent)} icon={ArrowDownRight} detail="Recorded job costs" /><StatCard title="Variance" value={formatCAD(adjustedBudget - spent)} icon={ArrowUpRight} detail={spent > adjustedBudget ? 'Over budget' : 'Remaining budget'} /><StatCard title="Outstanding" value={formatCAD(Number(financial?.outstanding ?? 0))} icon={Clock3} detail="Unpaid project balance" /></div>
+    <div className="detail-title"><div><p className="eyebrow">PROJECT OVERVIEW</p><h2>{String(project.title)}</h2><p>{String(project.address ?? '')}</p></div><button className="button button-light" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit details'}</button></div>
+    {editing && <div className="panel inline-edit"><label>Project stage<select value={String(project.status)} onChange={e => void updateProject('status', e.target.value)}>{PROJECT_STATUS.map(s => <option value={s} key={s}>{stageLabel(s)}</option>)}</select></label><label>Start date<input type="date" defaultValue={String(project.start_date ?? '')} onBlur={e => void updateProject('start_date', e.target.value)} /></label><label>Client name<input defaultValue={String(project.client_name ?? '')} onBlur={e => void updateProject('client_name', e.target.value)} /></label><label>Client email<input type="email" defaultValue={String(project.client_email ?? '')} onBlur={e => void updateProject('client_email', e.target.value)} /></label></div>}
+    <div className="stats-grid detail-stats"><StatCard title="Contract budget" value={formatCAD(adjustedBudget)} icon={CircleDollarSign} detail={`${formatCAD(budget)} original + approved changes`} /><StatCard title="Actual cost" value={formatCAD(spent)} icon={ArrowDownRight} detail="Recorded job costs" /><StatCard title="Variance" value={formatCAD(adjustedBudget - spent)} icon={ArrowUpRight} detail={spent > adjustedBudget ? 'Over budget' : 'Remaining budget'} /><StatCard title="Outstanding" value={formatCAD(outstanding)} icon={Clock3} detail="Unpaid project balance" /></div>
     {spent > adjustedBudget && <div className="warning-banner"><Bell size={18} /> Project is over budget by {formatCAD(spent - adjustedBudget)}.</div>}
     <div className="two-column"><section className="panel"><div className="panel-heading"><div><p className="eyebrow">COST BREAKDOWN</p><h3>Job costing</h3></div><button className="text-button" onClick={() => setShowForm('cost_entries')}><Plus size={15} /> Add cost</button></div>{categories.map(category => <div className="cost-row" key={category}><span>{category[0].toUpperCase() + category.slice(1)}</span><strong>{formatCAD(costs.filter(row => row.category === category).reduce((n, row) => n + Number(row.amount ?? 0), 0))}</strong></div>)}</section><section className="panel"><div className="panel-heading"><div><p className="eyebrow">LABOUR</p><h3>Time recorded</h3></div></div><p className="big-number">{projectTimes.reduce((n, row) => n + Number(row.hours ?? 0), 0).toFixed(1)} hrs</p><p className="muted">Total subcontractor time recorded.</p></section></div>
     <div className="three-column">
       <RecordPanel title="Tasks & punch list" rows={tasks} fields={['title', 'type', 'status', 'due_date']} onAdd={() => setShowForm('tasks')} />
-      <RecordPanel title="Milestones" rows={milestones} fields={['title', 'due_date', 'status']} onAdd={() => setShowForm('milestones')} />
-      <RecordPanel title="Daily logs" rows={updates} fields={['title', 'body', 'created_at']} onAdd={() => setShowForm('daily_log')} />
+      <RecordPanel title="Milestones" rows={milestones} fields={['title', 'end_date', 'status']} onAdd={() => setShowForm('milestones')} />
+      <RecordPanel title="Daily logs" rows={updates} fields={['notes', 'update_date']} onAdd={() => setShowForm('daily_log')} />
     </div>
     <RecordPanel title="Change orders" rows={orders} fields={['title', 'amount', 'status', 'created_at']} onAdd={() => setShowForm('change_orders')} />
-    <div className="two-column"><section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT FILES</p><h3>Documents</h3></div></div><ProjectDocuments rows={documents} projectId={id} profile={profile} refreshData={refreshData} /></section><AdminMessages projectId={id} profile={profile} refresh={refresh} refreshData={refreshData} /></div>
-    {showForm === 'daily_log' ? <DailyLogForm projectId={id} profile={profile} onClose={() => setShowForm('')} refreshData={refreshData} /> : showForm && <RecordForm table={showForm} projectId={id} onClose={() => setShowForm('')} refreshData={refreshData} />}
+    <div className="two-column"><section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT FILES</p><h3>Documents</h3></div></div><ProjectDocuments rows={documents} projectId={id} refreshData={refreshData} /></section><AdminMessages projectId={id} profile={profile} refresh={refresh} refreshData={refreshData} /></div>
+    {showForm === 'daily_log' ? <DailyLogForm projectId={id} onClose={() => setShowForm('')} refreshData={refreshData} /> : showForm && <RecordForm table={showForm} projectId={id} onClose={() => setShowForm('')} refreshData={refreshData} />}
   </div>
 }
 
 function RecordPanel({ title, rows, fields, onAdd }: { title: string; rows: Row[]; fields: string[]; onAdd: () => void }) {
-  return <section className="panel"><div className="panel-heading"><h3>{title}</h3><button className="icon-button" onClick={onAdd} aria-label={`Add ${title}`}><Plus size={17} /></button></div>{rows.length === 0 ? <p className="muted small-pad">Nothing recorded yet.</p> : rows.map(row => <div key={row.id} className="record-row"><strong>{String(row[fields[0]] ?? 'Entry')}</strong><small>{fields.slice(1).map(field => row[field] ? `${field === 'due_date' || field === 'created_at' ? formatDate(String(row[field])) : String(row[field])}` : '').filter(Boolean).join(' · ')}</small></div>)}</section>
+  return <section className="panel"><div className="panel-heading"><h3>{title}</h3><button className="icon-button" onClick={onAdd} aria-label={`Add ${title}`}><Plus size={17} /></button></div>{rows.length === 0 ? <p className="muted small-pad">Nothing recorded yet.</p> : rows.map(row => <div key={row.id} className="record-row"><strong>{String(row[fields[0]] ?? 'Entry')}</strong><small>{fields.slice(1).map(field => row[field] ? `${field.endsWith('_date') || field === 'created_at' ? formatDate(String(row[field])) : String(row[field])}` : '').filter(Boolean).join(' · ')}</small></div>)}</section>
 }
 
 function ClientPage({ page, profile, refresh, refreshData }: { page: string; profile: Profile; refresh: number; refreshData: () => void }) {
-  const { rows: projects } = useRows('projects', '*,project_financials(budget,outstanding)', refresh, [['order', 'created_at', false]])
+  const { rows: projects } = useRows('projects', '*', refresh, [['order', 'created_at', false]])
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const project = projects.find(row => row.id === selectedProjectId) ?? projects[0]
   const id = String(project?.id ?? '')
@@ -344,33 +343,31 @@ function ClientPage({ page, profile, refresh, refreshData }: { page: string; pro
   const [draft, setDraft] = useState('')
   if (!project) return <EmptyState title="No project linked to your account" body="Your project administrator will connect your portal when your project is set up." />
   const stageIndex = PROJECT_STATUS.indexOf(String(project.status) as (typeof PROJECT_STATUS)[number])
-  const financialJoin = project.project_financials as Row | Row[] | null
-  const financial = Array.isArray(financialJoin) ? financialJoin[0] : financialJoin
-  const budget = Number(financial?.budget ?? 0)
+  const budget = Number(project.budget ?? 0)
   const unpaid = payments.filter(row => row.status !== 'paid').reduce((n, row) => n + Number(row.amount ?? 0), 0)
   async function decide(id: string, status: 'approved' | 'declined') {
     if (!supabase) return
-    const { error } = await supabase.from('change_orders').update({ status, decided_at: new Date().toISOString() }).eq('id', id)
+    const { error } = await supabase.from('change_orders').update({ status, approved_date: torontoDate() }).eq('id', id)
     if (error) alert(error.message)
     else refreshData()
   }
   async function sendMessage(event: FormEvent) {
     event.preventDefault()
     if (!supabase || !draft.trim()) return
-    const { error } = await supabase.from('messages').insert({ project_id: id, sender_id: profile.id, body: draft.trim() })
+    const { error } = await supabase.from('messages').insert({ project_id: id, sender_name: profile.name, sender_email: profile.email, is_from_client: true, content: draft.trim() })
     if (error) alert(error.message)
     else { setDraft(''); refreshData() }
   }
   return <div className="page-stack">
     {page === 'My project' && <>
-      <div className="client-hero"><p className="eyebrow">YOUR RENOVATION</p>{projects.length > 1 && <label className="client-project-picker">Choose a project<select value={project.id} onChange={event => setSelectedProjectId(event.target.value)}>{projects.map(row => <option value={row.id} key={row.id}>{String(row.name)}</option>)}</select></label>}<h2>{String(project.name)}</h2><p>{String(project.address ?? '')}</p><div className="progress-heading"><span>{stageLabel(String(project.status))}</span><strong>{Math.max(0, stageIndex + 1)} of 9 stages</strong></div><div className="progress-track"><span style={{ width: `${Math.max(0, ((stageIndex + 1) / 9) * 100)}%` }} /></div></div>
+      <div className="client-hero"><p className="eyebrow">YOUR RENOVATION</p>{projects.length > 1 && <label className="client-project-picker">Choose a project<select value={project.id} onChange={event => setSelectedProjectId(event.target.value)}>{projects.map(row => <option value={row.id} key={row.id}>{String(row.title)}</option>)}</select></label>}<h2>{String(project.title)}</h2><p>{String(project.address ?? '')}</p><div className="progress-heading"><span>{stageLabel(String(project.status))}</span><strong>{Math.max(0, stageIndex + 1)} of 9 stages</strong></div><div className="progress-track"><span style={{ width: `${Math.max(0, ((stageIndex + 1) / 9) * 100)}%` }} /></div></div>
       <div className="stage-list">{PROJECT_STATUS.map((status, index) => <div key={status} className={`stage-item ${index < stageIndex ? 'complete' : ''} ${index === stageIndex ? 'current' : ''}`}><span className="stage-dot">{index < stageIndex ? <Check size={12} /> : index + 1}</span><span>{stageLabel(status)}</span></div>)}</div>
       <div className="stats-grid client-stats"><StatCard title="Project budget" value={formatCAD(budget)} icon={CircleDollarSign} detail="Your approved project amount" /><StatCard title="Payments remaining" value={formatCAD(unpaid)} icon={Clock3} detail="Scheduled, not yet paid" /></div>
       <section className="panel"><div className="panel-heading"><div><p className="eyebrow">LATEST ACTIVITY</p><h3>Daily logs</h3></div></div><LogList rows={updates.slice(0, 4)} /></section>
     </>}
     {page === 'Daily logs' && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT JOURNAL</p><h3>Daily logs</h3></div></div><LogList rows={updates} /></section>}
     {page === 'Change orders' && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">SCOPE UPDATES</p><h3>Change orders</h3></div></div>{orders.length ? orders.map(row => <div className="change-row" key={row.id}><div><strong>{String(row.title)}</strong><p>{String(row.description ?? '')}</p><small>{formatCAD(Number(row.amount))} · {formatDate(String(row.created_at ?? ''))}</small></div><div>{row.status === 'pending' ? <div className="decision-buttons"><button className="button button-light" onClick={() => void decide(row.id, 'declined')}>Decline</button><button className="button button-gold" onClick={() => void decide(row.id, 'approved')}>Approve</button></div> : <span className="status-pill">{String(row.status)}</span>}</div></div>) : <EmptyState title="No change orders" body="There are no scope changes awaiting your review." />}</section>}
-    {page === 'Payments' && <RecordsTable title="Payment schedule" rows={payments} fields={['description', 'amount', 'due_date', 'status', 'paid_at']} moneyFields={['amount']} />}
+    {page === 'Payments' && <RecordsTable title="Payment schedule" rows={payments} fields={['description', 'amount', 'due_date', 'status', 'paid_date']} moneyFields={['amount']} />}
     {page === 'Documents' && <DocumentsList rows={documents} />}
     {page === 'Messages' && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT CONVERSATION</p><h3>Messages</h3></div></div><MessageList rows={messages} profile={profile} /><form className="message-form" onSubmit={sendMessage}><input aria-label="Write a message" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Write a message…" required /><button className="button button-dark" aria-label="Send message"><Send size={17} /></button></form></section>}
   </div>
@@ -378,8 +375,8 @@ function ClientPage({ page, profile, refresh, refreshData }: { page: string; pro
 
 function SubPage({ page, profile, refresh, refreshData }: { page: string; profile: Profile; refresh: number; refreshData: () => void }) {
   const { rows: bids } = useRows('bids', '*', refresh, [['eq', 'subcontractor_email', profile.email]])
-  const { rows: tasks } = useRows('tasks', '*', refresh, [['eq', 'assigned_to_email', profile.email]])
-  const { rows: timeEntries } = useRows('time_entries', '*', refresh, [['eq', 'user_id', profile.id], ['order', 'clock_in', false]])
+  const { rows: tasks } = useRows('tasks', '*', refresh, [['eq', 'assignee_email', profile.email]])
+  const { rows: timeEntries } = useRows('time_entries', '*', refresh, [['eq', 'worker_email', profile.email], ['order', 'clock_in', false]])
   const { rows: projects } = useRows('projects', '*', refresh)
   const [bidValue, setBidValue] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -391,20 +388,20 @@ function SubPage({ page, profile, refresh, refreshData }: { page: string; profil
     setBusy(true); setClockError('')
     const result = openEntry
       ? await supabase.from('time_entries').update({ clock_out: new Date().toISOString(), notes: notes[openEntry.id] ?? null }).eq('id', openEntry.id)
-      : await supabase.from('time_entries').insert({ user_id: profile.id, clock_in: new Date().toISOString(), project_id: projects[0]?.id ?? null })
+      : await supabase.from('time_entries').insert({ worker_name: profile.name, worker_email: profile.email, clock_in: new Date().toISOString(), project_id: projects[0]?.id ?? null })
     if (result.error) setClockError(result.error.message)
     else refreshData()
     setBusy(false)
   }
   async function saveBid(id: string) {
     if (!supabase || !bidValue[id]) return
-    const { error } = await supabase.from('bids').update({ amount: Number(bidValue[id]), submitted_at: new Date().toISOString(), status: 'submitted' }).eq('id', id)
+    const { error } = await supabase.from('bids').update({ amount: Number(bidValue[id]), status: 'received' }).eq('id', id)
     if (error) alert(error.message)
     else refreshData()
   }
   async function completeTask(id: string) {
     if (!supabase) return
-    const { error } = await supabase.from('tasks').update({ status: 'done', completed_at: new Date().toISOString() }).eq('id', id)
+    const { error } = await supabase.from('tasks').update({ status: 'done', completed_date: torontoDate() }).eq('id', id)
     if (error) alert(error.message)
     else refreshData()
   }
@@ -418,7 +415,7 @@ function SubPage({ page, profile, refresh, refreshData }: { page: string; profil
 
 function BidList({ bids, bidValue, setBidValue, saveBid }: { bids: Row[]; bidValue: Record<string, string>; setBidValue: (value: Record<string, string>) => void; saveBid: (id: string) => void }) {
   if (!bids.length) return <EmptyState title="No bid requests" body="Bid requests assigned to your email will appear here." />
-  return <div className="record-list">{bids.map(row => <div className="bid-row" key={row.id}><div><strong>{String(row.trade ?? 'Trade bid')}</strong><p>{String(row.description ?? 'Project bid request')}</p><small className="status-pill">{String(row.status ?? 'requested')}</small></div><div className="bid-entry"><label>Bid amount (CAD)<input type="number" min="0" step="0.01" value={bidValue[row.id] ?? String(row.amount ?? '')} onChange={e => setBidValue({ ...bidValue, [row.id]: e.target.value })} /></label><button className="button button-gold" onClick={() => saveBid(row.id)}>Submit bid</button></div></div>)}</div>
+  return <div className="record-list">{bids.map(row => <div className="bid-row" key={row.id}><div><strong>{String(row.trade ?? 'Trade bid')}</strong><p>{String(row.notes ?? 'Project bid request')}</p><small className="status-pill">{String(row.status ?? 'requested')}</small></div><div className="bid-entry"><label>Bid amount (CAD)<input type="number" min="0" step="0.01" value={bidValue[row.id] ?? String(row.amount ?? '')} onChange={e => setBidValue({ ...bidValue, [row.id]: e.target.value })} /></label><button className="button button-gold" onClick={() => saveBid(row.id)}>Submit bid</button></div></div>)}</div>
 }
 
 function TaskList({ tasks, completeTask }: { tasks: Row[]; completeTask: (id: string) => void }) {
@@ -427,7 +424,7 @@ function TaskList({ tasks, completeTask }: { tasks: Row[]; completeTask: (id: st
 }
 
 function CalendarPage({ refresh }: { refresh: number }) {
-  const { rows: milestones } = useRows('milestones', '*', refresh, [['order', 'due_date', true]])
+  const { rows: milestones } = useRows('milestones', '*', refresh, [['order', 'start_date', true]])
   const { rows: tasks } = useRows('tasks', '*', refresh, [['order', 'due_date', true]])
   const [month, setMonth] = useState(torontoMonth)
   const calendar = useMemo(() => {
@@ -440,17 +437,17 @@ function CalendarPage({ refresh }: { refresh: number }) {
   const events: (Row & { eventType: string })[] = [...milestones.map(row => ({ ...row, eventType: 'milestone' })), ...tasks.map(row => ({ ...row, eventType: 'task' }))]
   function eventsFor(day: number) {
     return events.filter(event => {
-      const date = String(event.due_date ?? '').slice(0, 10)
+      const date = String(event.eventType === 'milestone' ? event.start_date ?? event.end_date : event.due_date ?? '').slice(0, 10)
       return date === `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     })
   }
-  return <section className="panel calendar-panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT SCHEDULE</p><h3>Milestones & due dates</h3></div><div className="month-controls"><button className="icon-button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'America/Toronto' }).format(month)}</strong><button className="icon-button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div></div><div className="calendar-grid">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span className="calendar-weekday" key={day}>{day}</span>)}{calendar.map((day, index) => <div key={`${day ?? 'blank'}-${index}`} className={`calendar-cell ${day ? '' : 'empty'}`}>{day && <><span>{day}</span>{eventsFor(day).map(event => <i className={`calendar-event ${event.eventType}`} key={event.id} title={String(event.title)}>{String(event.title)}</i>)}</>}</div>)}</div><div className="calendar-legend"><span><i className="legend-milestone" /> Milestones</span><span><i className="legend-task" /> Task due dates</span></div></section>
+  return <section className="panel calendar-panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT SCHEDULE</p><h3>Milestones & due dates</h3></div><div className="month-controls"><button className="icon-button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'America/Toronto' }).format(month)}</strong><button className="icon-button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div></div><div className="calendar-grid">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span className="calendar-weekday" key={day}>{day}</span>)}{calendar.map((day, index) => <div key={`${day ?? 'blank'}-${index}`} className={`calendar-cell ${day ? '' : 'empty'}`}>{day && <><span>{day}</span>  {eventsFor(day).map(event => <i className={`calendar-event ${event.eventType}`} key={event.id} title={String(event.title)}>{String(event.title)}</i>)}</>}</div>)}</div><div className="calendar-legend"><span><i className="legend-milestone" /> Milestones</span><span><i className="legend-task" /> Task due dates</span></div></section>
 }
 
 function AdminListPage({ title, subtitle, table, refresh, refreshData, columns }: { title: string; subtitle: string; table: string; refresh: number; refreshData: () => void; columns: string[] }) {
   const { rows, loading, error } = useRows(table, '*', refresh, [['order', 'created_at', false]])
   const [form, setForm] = useState(false)
-  return <div className="page-stack"><div className="page-actions"><p className="muted">{subtitle}</p>{['leads', 'estimates', 'payments', 'bids'].includes(table) && <button className="button button-gold" onClick={() => setForm(true)}><Plus size={16} /> Add {title.slice(0, -1).toLowerCase()}</button>}</div>{error && <ErrorBanner message={error} />}<RecordsTable title={title} rows={rows} fields={columns} moneyFields={['amount']} loading={loading} />{form && <RecordForm table={table} onClose={() => setForm(false)} refreshData={refreshData} />}</div>
+  return <div className="page-stack"><div className="page-actions"><p className="muted">{subtitle}</p>{['leads', 'estimates', 'payments', 'bids'].includes(table) && <button className="button button-gold" onClick={() => setForm(true)}><Plus size={16} /> Add {title.slice(0, -1).toLowerCase()}</button>}</div>{error && <ErrorBanner message={error} />}<RecordsTable title={title} rows={rows} fields={columns} moneyFields={['amount', 'total']} loading={loading} />{form && <RecordForm table={table} onClose={() => setForm(false)} refreshData={refreshData} />}</div>
 }
 
 function RecordsTable({ title, rows, fields, moneyFields = [], loading = false }: { title: string; rows: Row[]; fields: string[]; moneyFields?: string[]; loading?: boolean }) {
@@ -460,17 +457,17 @@ function RecordsTable({ title, rows, fields, moneyFields = [], loading = false }
 
 function LogList({ rows }: { rows: Row[] }) {
   if (!rows.length) return <EmptyState title="No daily logs yet" body="Project updates will be shared here as work progresses." />
-  return <div className="record-list">{rows.map(row => <article className="log-card" key={row.id}><time>{formatDate(String(row.created_at ?? ''))}</time><div><h4>{String(row.title ?? 'Project update')}</h4><p>{String(row.body ?? '')}</p>{Array.isArray(row.photo_paths) && <SignedPhotoGallery paths={row.photo_paths as string[]} />}</div></article>)}</div>
+  return <div className="record-list">{rows.map(row => <article className="log-card" key={row.id}><time>{formatDate(String(row.update_date ?? ''))}</time><div><h4>Project update</h4><p>{String(row.notes ?? '')}</p>{Array.isArray(row.photo_urls) && <SignedPhotoGallery paths={row.photo_urls as string[]} />}</div></article>)}</div>
 }
 
 function DocumentsList({ rows }: { rows: Row[] }) {
   if (!rows.length) return <section className="panel"><EmptyState title="No documents shared" body="Documents shared for your project will appear here." /></section>
-  return <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT FILES</p><h3>Documents</h3></div></div>{rows.map(row => <div className="document-row" key={row.id}><FileText size={18} /><div><strong>{String(row.name)}</strong><small>{String(row.category ?? 'Project document')} · {formatDate(String(row.created_at ?? ''))}</small></div>{Boolean(row.file_path) && <DownloadLink path={String(row.file_path)} />}</div>)}</section>
+  return <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PROJECT FILES</p><h3>Documents</h3></div></div>{rows.map(row => <div className="document-row" key={row.id}><FileText size={18} /><div><strong>{String(row.name)}</strong><small>{String(row.category ?? 'other')} · {formatDate(String(row.created_at ?? ''))}</small></div>{Boolean(row.file_url) && <DownloadLink path={String(row.file_url)} />}</div>)}</section>
 }
 
 function MessageList({ rows, profile }: { rows: Row[]; profile: Profile }) {
   if (!rows.length) return <EmptyState title="Start the conversation" body="Send a message if you have a question about your project." />
-  return <div className="message-list">{rows.map(row => <article className={`message-bubble ${row.sender_id === profile.id ? 'mine' : ''}`} key={row.id}><p>{String(row.body)}</p><small>{formatDate(String(row.created_at ?? ''))} · {row.sender_id === profile.id ? 'You' : 'JBD Starr'}</small></article>)}</div>
+  return <div className="message-list">{rows.map(row => <article className={`message-bubble ${String(row.sender_email).toLowerCase() === profile.email.toLowerCase() ? 'mine' : ''}`} key={row.id}><p>{String(row.content)}</p><small>{formatDate(String(row.created_at ?? ''))} · {String(row.sender_name || row.sender_email)}</small></article>)}</div>
 }
 
 function NotificationList({ rows }: { rows: Row[] }) {
@@ -478,7 +475,7 @@ function NotificationList({ rows }: { rows: Row[] }) {
   return <div className="record-list">{rows.map(row => <div className="notification-row" key={row.id}><span className="notification-dot" /><div><strong>{String(row.title ?? row.type ?? 'Update')}</strong><small>{String(row.body ?? '')} · {formatDate(String(row.created_at ?? ''))}</small></div></div>)}</div>
 }
 
-function ProjectForm({ profile, onClose, refreshData }: { profile: Profile; onClose: () => void; refreshData: () => void }) {
+function ProjectForm({ onClose, refreshData }: { onClose: () => void; refreshData: () => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -486,17 +483,17 @@ function ProjectForm({ profile, onClose, refreshData }: { profile: Profile; onCl
     if (!supabase) return
     const data = Object.fromEntries(new FormData(event.currentTarget).entries())
     setBusy(true); setError('')
-    const { data: created, error: insertError } = await supabase.from('projects').insert({
-      name: data.name, address: data.address, client_name: data.client_name || null,
-      client_email: data.client_email || null, status: data.status, start_date: data.start_date || null,
-      created_by: profile.id,
-    }).select('id').single()
+    const { error: insertError } = await supabase.from('projects').insert({
+      title: data.title, address: data.address, client_name: data.client_name || null,
+      client_email: data.client_email || null, service_type: data.service_type || '',
+      city: data.city || '', budget: Number(data.budget || 0), status: data.status,
+      start_date: data.start_date || null, end_date: data.end_date || null,
+      description: data.description || '', notes: data.notes || '',
+    })
     if (insertError) { setError(insertError.message); setBusy(false); return }
-    const { error: financialError } = await supabase.from('project_financials').insert({ project_id: created.id, budget: Number(data.budget || 0), outstanding: Number(data.budget || 0) })
-    if (financialError) { setError(financialError.message); setBusy(false); return }
     refreshData(); onClose()
   }
-  return <Modal title="Create project" onClose={onClose}><form className="form-grid" onSubmit={submit}><label>Project name<input name="name" required /></label><label>Client name<input name="client_name" /></label><label>Client email<input name="client_email" type="email" /></label><label>Address<input name="address" required /></label><label>Budget (CAD)<input name="budget" type="number" min="0" step="0.01" /></label><label>Project stage<select name="status" defaultValue="lead_received">{PROJECT_STATUS.map(status => <option key={status} value={status}>{stageLabel(status)}</option>)}</select></label><label>Start date<input name="start_date" type="date" /></label>{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Creating…' : 'Create project'}</button></form></Modal>
+  return <Modal title="Create project" onClose={onClose}><form className="form-grid" onSubmit={submit}><label>Project title<input name="title" required /></label><label>Client name<input name="client_name" /></label><label>Client email<input name="client_email" type="email" /></label><label>Service type<input name="service_type" /></label><label>City<input name="city" /></label><label>Address<input name="address" required /></label><label>Budget (CAD)<input name="budget" type="number" min="0" step="0.01" /></label><label>Project stage<select name="status" defaultValue="lead_received">{PROJECT_STATUS.map(status => <option key={status} value={status}>{stageLabel(status)}</option>)}</select></label><label>Start date<input name="start_date" type="date" /></label><label>End date<input name="end_date" type="date" /></label><label className="wide-field">Description<textarea name="description" rows={3} /></label><label className="wide-field">Notes<textarea name="notes" rows={3} /></label>{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Creating…' : 'Create project'}</button></form></Modal>
 }
 
 function RecordForm({ table, projectId, onClose, refreshData }: { table: string; projectId?: string; onClose: () => void; refreshData: () => void }) {
@@ -504,14 +501,14 @@ function RecordForm({ table, projectId, onClose, refreshData }: { table: string;
   const [busy, setBusy] = useState(false)
   const { rows: projects } = useRows('projects')
   const labels: Record<string, [string, string, string?][]> = {
-    cost_entries: [['description', 'Description'], ['amount', 'Amount (CAD)', 'number'], ['category', 'Category', 'category']],
-    tasks: [['title', 'Task title'], ['type', 'Type', 'tasktype'], ['due_date', 'Due date', 'date'], ['assigned_to_email', 'Assigned subcontractor email', 'email']],
-    milestones: [['title', 'Milestone title'], ['due_date', 'Due date', 'date']],
-    leads: [['name', 'Name'], ['email', 'Email', 'email'], ['phone', 'Phone'], ['project_type', 'Project type'], ['message', 'Project details', 'textarea']],
-    estimates: [['title', 'Estimate title'], ['amount', 'Amount (CAD)', 'number'], ['status', 'Status']],
-    payments: [['description', 'Payment description'], ['amount', 'Amount (CAD)', 'number'], ['due_date', 'Due date', 'date'], ['status', 'Status']],
-    bids: [['trade', 'Trade'], ['description', 'Bid details', 'textarea'], ['subcontractor_email', 'Subcontractor email', 'email']],
-    change_orders: [['title', 'Change title'], ['description', 'Scope details', 'textarea'], ['amount', 'Amount (CAD)', 'number']],
+    cost_entries: [['description', 'Description'], ['date', 'Date', 'date'], ['category', 'Category', 'category'], ['vendor', 'Vendor'], ['amount', 'Amount (CAD)', 'number']],
+    tasks: [['title', 'Task title'], ['description', 'Description', 'textarea'], ['type', 'Type', 'tasktype'], ['status', 'Status', 'taskstatus'], ['priority', 'Priority', 'taskpriority'], ['assignee_email', 'Assigned subcontractor email', 'email'], ['due_date', 'Due date', 'date']],
+    milestones: [['title', 'Milestone title'], ['start_date', 'Start date', 'date'], ['end_date', 'End date', 'date'], ['status', 'Status', 'milestonestatus'], ['notes', 'Notes', 'textarea']],
+    leads: [['full_name', 'Name'], ['email', 'Email', 'email'], ['phone', 'Phone'], ['city', 'City'], ['service_needed', 'Service needed'], ['budget_range', 'Budget range'], ['description', 'Project details', 'textarea']],
+    estimates: [['title', 'Estimate title'], ['total', 'Total (CAD)', 'number'], ['status', 'Status', 'estimatestatus'], ['line_items', 'Line items (JSON)', 'textarea'], ['notes', 'Notes', 'textarea']],
+    payments: [['description', 'Payment description'], ['amount', 'Amount (CAD)', 'number'], ['due_date', 'Due date', 'date'], ['status', 'Status', 'paymentstatus'], ['method', 'Method']],
+    bids: [['trade', 'Trade'], ['subcontractor_name', 'Subcontractor name'], ['subcontractor_email', 'Subcontractor email', 'email'], ['requested_date', 'Requested date', 'date'], ['notes', 'Bid details', 'textarea']],
+    change_orders: [['title', 'Change title'], ['description', 'Scope details', 'textarea'], ['amount', 'Amount (CAD)', 'number'], ['requested_date', 'Requested date', 'date']],
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -519,18 +516,35 @@ function RecordForm({ table, projectId, onClose, refreshData }: { table: string;
     const data = Object.fromEntries(new FormData(event.currentTarget).entries())
     const payload: Record<string, unknown> = { ...data }
     if (data.amount) payload.amount = Number(data.amount)
+    if (data.total) payload.total = Number(data.total)
+    for (const field of ['date', 'due_date', 'start_date', 'end_date', 'requested_date']) {
+      if (payload[field] === '') payload[field] = null
+    }
+    if (table === 'estimates' && typeof data.line_items === 'string') {
+      try { payload.line_items = data.line_items ? JSON.parse(data.line_items) : [] }
+      catch { setError('Line items must be valid JSON.'); return }
+    }
     if (projectId) payload.project_id = projectId
-    if (table === 'tasks' && !data.type) payload.type = 'task'
+    if (table === 'tasks') payload.priority ||= 'normal'
     if (table === 'payments' && !data.status) payload.status = 'pending'
-    if (table === 'leads') payload.status = 'new'
+    if (table === 'leads') { payload.status = 'new'; payload.source = 'admin' }
     setBusy(true); setError('')
     const { error: insertError } = await supabase.from(table).insert(payload)
     if (insertError) { setError(insertError.message); setBusy(false); return }
     refreshData(); onClose()
   }
   const fields = labels[table] ?? []
-  const needsProject = !projectId && ['estimates', 'payments', 'bids'].includes(table)
-  return <Modal title={`Add ${table.replaceAll('_', ' ').replace(/s$/, '')}`} onClose={onClose}><form className="form-grid" onSubmit={submit}>{needsProject && <label>Project<select name="project_id" required defaultValue=""><option value="" disabled>Select a project</option>{projects.map(project => <option value={project.id} key={project.id}>{String(project.name)}</option>)}</select></label>}{fields.map(([name, label, type]) => <label key={name}>{label}{type === 'textarea' ? <textarea name={name} rows={3} /> : type === 'category' ? <select name={name} required><option value="materials">Materials</option><option value="labor">Labour</option><option value="subcontractor">Subcontractor</option><option value="equipment">Equipment</option><option value="other">Other</option></select> : type === 'tasktype' ? <select name={name}><option value="task">Task</option><option value="punch_item">Punch item</option></select> : <input name={name} type={type ?? 'text'} required={!['assigned_to_email'].includes(name)} />}</label>)}{projectId && <input type="hidden" name="project_id" value={projectId} />}{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Saving…' : 'Save record'}</button></form></Modal>
+  const needsProject = !projectId && ['estimates', 'payments', 'bids', 'change_orders', 'tasks', 'milestones', 'cost_entries'].includes(table)
+  const options: Record<string, string[]> = {
+    category: ['materials', 'labor', 'subcontractor', 'equipment', 'other'],
+    tasktype: ['task', 'punch_item'],
+    taskstatus: ['todo', 'in_progress', 'done'],
+    taskpriority: ['low', 'normal', 'high', 'urgent'],
+    milestonestatus: ['upcoming', 'in_progress', 'completed'],
+    estimatestatus: ['draft', 'sent', 'approved'],
+    paymentstatus: ['pending', 'paid', 'overdue'],
+  }
+  return <Modal title={`Add ${table.replaceAll('_', ' ').replace(/s$/, '')}`} onClose={onClose}><form className="form-grid" onSubmit={submit}>{needsProject && <label>Project<select name="project_id" required defaultValue=""><option value="" disabled>Select a project</option>{projects.map(project => <option value={project.id} key={project.id}>{String(project.title)}</option>)}</select></label>}{fields.map(([name, label, type]) => <label key={name}>{label}{type === 'textarea' ? <textarea name={name} rows={3} /> : options[type ?? ''] ? <select name={name} required={name === 'category'}>{options[type ?? ''].map(option => <option value={option} key={option}>{option.replaceAll('_', ' ')}</option>)}</select> : <input name={name} type={type ?? 'text'} required={name === 'date' && table === 'cost_entries' || !['assignee_email', 'vendor', 'notes', 'requested_date', 'start_date', 'end_date', 'date'].includes(name)} />}</label>)}{projectId && <input type="hidden" name="project_id" value={projectId} />}{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Saving…' : 'Save record'}</button></form></Modal>
 }
 
 async function uploadProjectFile(projectId: string, file: File) {
@@ -542,7 +556,7 @@ async function uploadProjectFile(projectId: string, file: File) {
   return path
 }
 
-function ProjectDocuments({ rows, projectId, profile, refreshData }: { rows: Row[]; projectId: string; profile: Profile; refreshData: () => void }) {
+function ProjectDocuments({ rows, projectId, refreshData }: { rows: Row[]; projectId: string; refreshData: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function upload(file?: File) {
@@ -551,7 +565,7 @@ function ProjectDocuments({ rows, projectId, profile, refreshData }: { rows: Row
     try {
       const path = await uploadProjectFile(projectId, file)
       const { error: saveError } = await supabase.from('documents').insert({
-        project_id: projectId, name: file.name, category: 'project document', file_path: path, uploaded_by: profile.id,
+        project_id: projectId, name: file.name, category: file.type.startsWith('image/') ? 'photo' : 'other', file_url: path,
       })
       if (saveError) {
         await supabase.storage.from('project-files').remove([path])
@@ -562,10 +576,10 @@ function ProjectDocuments({ rows, projectId, profile, refreshData }: { rows: Row
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally { setBusy(false) }
   }
-  return <div><div className="upload-control"><label className="button button-light">{busy ? 'Uploading…' : 'Upload file'}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={event => { void upload(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label><small>PDF, Word, or image · max 50 MB</small></div>{error && <p className="form-error upload-error">{error}</p>}{rows.length ? rows.map(row => <div className="document-row" key={row.id}><FileText size={18} /><div><strong>{String(row.name)}</strong><small>{String(row.category ?? 'Project document')} · {formatDate(String(row.created_at ?? ''))}</small></div><DownloadLink path={String(row.file_path)} /></div>) : <p className="muted small-pad">No files uploaded.</p>}</div>
+  return <div><div className="upload-control"><label className="button button-light">{busy ? 'Uploading…' : 'Upload file'}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={event => { void upload(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label><small>PDF, Word, or image · max 50 MB</small></div>{error && <p className="form-error upload-error">{error}</p>}{rows.length ? rows.map(row => <div className="document-row" key={row.id}><FileText size={18} /><div><strong>{String(row.name)}</strong><small>{String(row.category ?? 'other')} · {formatDate(String(row.created_at ?? ''))}</small></div><DownloadLink path={String(row.file_url)} /></div>) : <p className="muted small-pad">No files uploaded.</p>}</div>
 }
 
-function DailyLogForm({ projectId, profile, onClose, refreshData }: { projectId: string; profile: Profile; onClose: () => void; refreshData: () => void }) {
+function DailyLogForm({ projectId, onClose, refreshData }: { projectId: string; onClose: () => void; refreshData: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -579,7 +593,8 @@ function DailyLogForm({ projectId, profile, onClose, refreshData }: { projectId:
     try {
       for (const photo of photos) uploaded.push(await uploadProjectFile(projectId, photo))
       const { error: saveError } = await supabase.from('project_updates').insert({
-        project_id: projectId, title: data.title, body: data.body, photo_paths: uploaded, created_by: profile.id,
+        project_id: projectId, update_date: data.update_date || torontoDate(),
+        notes: data.notes, photo_urls: uploaded,
       })
       if (saveError) {
         await supabase.storage.from('project-files').remove(uploaded)
@@ -590,7 +605,7 @@ function DailyLogForm({ projectId, profile, onClose, refreshData }: { projectId:
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally { setBusy(false) }
   }
-  return <Modal title="Add daily log" onClose={onClose}><form className="form-grid" onSubmit={submit}><label className="wide-field">Log title<input name="title" required /></label><label className="wide-field">Work completed<textarea name="body" rows={4} required /></label><label className="wide-field">Photos<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" /></label>{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Saving…' : 'Publish daily log'}</button></form></Modal>
+  return <Modal title="Add daily log" onClose={onClose}><form className="form-grid" onSubmit={submit}><label>Date<input name="update_date" type="date" defaultValue={torontoDate()} required /></label><label className="wide-field">Work completed<textarea name="notes" rows={4} required /></label><label className="wide-field">Photos<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" /></label>{error && <p className="form-error">{error}</p>}<button className="button button-gold full-width" disabled={busy}>{busy ? 'Saving…' : 'Publish daily log'}</button></form></Modal>
 }
 
 function AdminMessages({ projectId, profile, refresh, refreshData }: { projectId: string; profile: Profile; refresh: number; refreshData: () => void }) {
@@ -599,7 +614,7 @@ function AdminMessages({ projectId, profile, refresh, refreshData }: { projectId
   async function send(event: FormEvent) {
     event.preventDefault()
     if (!supabase || !draft.trim()) return
-    const { error } = await supabase.from('messages').insert({ project_id: projectId, sender_id: profile.id, body: draft.trim() })
+    const { error } = await supabase.from('messages').insert({ project_id: projectId, sender_name: profile.name, sender_email: profile.email, is_from_client: false, content: draft.trim() })
     if (error) alert(error.message)
     else { setDraft(''); refreshData() }
   }
@@ -648,11 +663,13 @@ function LeadForm() {
     if (!supabase) { setError('The inquiry form is temporarily unavailable. Please contact JBD Starr directly.'); return }
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form).entries())
+    values.source = 'website'
+    values.status = 'new'
     const { error: insertError } = await supabase.from('leads').insert(values)
     if (insertError) setError(insertError.message)
     else setSent(true)
   }
-  return <main className="lead-page"><header className="lead-header"><Link to="/" className="brand"><span className="brand-mark">J</span><span>JBD <b>STARR</b><small>BUILDING WITH PURPOSE</small></span></Link><Link to="/" className="text-button">Portal sign in <ChevronRight size={15} /></Link></header><section className="lead-content"><p className="eyebrow">START A CONVERSATION</p><h1>Let’s talk about<br /><em>your project.</em></h1><p>Tell us what you’re planning. We’ll be in touch to learn more about your renovation in Brampton and the surrounding area.</p>{sent ? <div className="success-card"><Check size={22} /><div><strong>Thank you for reaching out.</strong><p>Your inquiry has been sent to JBD Starr.</p></div></div> : <form className="lead-form" onSubmit={submit}><div className="form-grid"><label>Your name<input name="name" required /></label><label>Email address<input name="email" type="email" required /></label><label>Phone<input name="phone" type="tel" /></label><label>Project type<input name="project_type" placeholder="e.g. Bathroom renovation" required /></label><label className="wide-field">Project details<textarea name="message" rows={4} required placeholder="What are you looking to build or renovate?" /></label></div>{error && <p className="form-error">{error}</p>}<button className="button button-gold">Send inquiry <ArrowUpRight size={16} /></button></form>}</section></main>
+  return <main className="lead-page"><header className="lead-header"><Link to="/" className="brand"><span className="brand-mark">J</span><span>JBD <b>STARR</b><small>BUILDING WITH PURPOSE</small></span></Link><Link to="/" className="text-button">Portal sign in <ChevronRight size={15} /></Link></header><section className="lead-content"><p className="eyebrow">START A CONVERSATION</p><h1>Let’s talk about<br /><em>your project.</em></h1><p>Tell us what you’re planning. We’ll be in touch to learn more about your renovation in Brampton and the surrounding area.</p>{sent ? <div className="success-card"><Check size={22} /><div><strong>Thank you for reaching out.</strong><p>Your inquiry has been sent to JBD Starr.</p></div></div> : <form className="lead-form" onSubmit={submit}><div className="form-grid"><label>Your name<input name="full_name" required /></label><label>Email address<input name="email" type="email" required /></label><label>Phone<input name="phone" type="tel" /></label><label>City<input name="city" /></label><label>Service needed<input name="service_needed" placeholder="e.g. Bathroom renovation" required /></label><label>Budget range<input name="budget_range" placeholder="e.g. $20,000–$30,000" /></label><label className="wide-field">Project details<textarea name="description" rows={4} required placeholder="What are you looking to build or renovate?" /></label></div>{error && <p className="form-error">{error}</p>}<button className="button button-gold">Send inquiry <ArrowUpRight size={16} /></button></form>}</section></main>
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

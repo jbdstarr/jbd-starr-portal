@@ -5,7 +5,7 @@ A mobile-first construction project portal for JBD Starr, built with React, Type
 ## What is included
 
 - Password-based Supabase Auth with separate admin, client, and subcontractor entry points.
-- Admin project, estimate, bid, time, payment, lead, calendar, notification, and review workspaces.
+- Admin project, estimate, bid, time, payment, lead, calendar, and notification workspaces.
 - Project status tracking, job-cost totals, approved change-order adjustments, and over-budget warnings.
 - Client progress, daily logs, change-order decisions, payment schedule, documents, and project messaging.
 - Subcontractor bid submission, assigned task completion, project calendar, and time clock.
@@ -15,7 +15,7 @@ A mobile-first construction project portal for JBD Starr, built with React, Type
 ## Set up Supabase
 
 1. Create a Supabase project on the free plan and open its SQL Editor.
-2. Run `supabase/migrations/20261213000000_initial_schema.sql`.
+2. Run the migrations in order: `supabase/migrations/20261213000000_initial_schema.sql`, then `supabase/migrations/20261214000000_align_requested_schema.sql`. The second migration moves project budgets into `projects`, aligns the application fields, and rebuilds row-level security. It removes the unsupported legacy `reviews` table.
 3. Create the administrator Auth user with the exact email `jbdstarr@outlook.com`. A database trigger creates its profile as an admin. Do not grant the admin role to any other user.
 4. Create client and subcontractor accounts in Supabase Auth. New accounts are assigned the client role by default; change a subcontractor profile role from the SQL Editor:
 
@@ -25,10 +25,9 @@ A mobile-first construction project portal for JBD Starr, built with React, Type
    where lower(email) = lower('the-subcontractor-email@example.com');
    ```
 
-   To connect a client account to a project, set either `client_user_id` or `client_email` on that project. Use a user id for the strongest account binding.
+   To connect a client account to a project, set `client_email` to the client's sign-in email.
 5. In Supabase Authentication settings, configure the site URL and redirect URL for your GitHub Pages origin, for example `https://jbdstarr.github.io`.
-6. For sample records, optionally run `supabase/seed.sql`. Its test project has no invented client identity. Replace the sample subcontractor email in the task and bid rows with a real subcontractor account to test those screens.
-7. The seed contains fictional records explicitly labelled for testing. Remove them with `delete from public.projects where name = 'TEST PROJECT — DELETE ME';` and delete the sample lead separately (`delete from public.leads where email = 'portal-test@example.invalid';`). Project-related records cascade on project deletion.
+6. For sample records, optionally run `supabase/seed.sql`. The sample project and lead are explicitly marked test records. Delete them with `delete from public.projects where title = 'TEST PROJECT - DELETE ME';` and `delete from public.leads where email = 'portal-test@example.invalid';`.
 
 ## Configure and run locally
 
@@ -50,18 +49,19 @@ The Supabase anon/publishable key is intended for browser use; access to private
 1. In repository **Settings → Pages**, choose **GitHub Actions** as the build and deployment source.
 2. Add repository Actions variable `VITE_SUPABASE_URL` and Actions secret `VITE_SUPABASE_ANON_KEY`.
 3. Push to `main` or run the **Build and deploy to GitHub Pages** workflow manually.
+4. The **Keep Supabase active** workflow uses the same variable and secret to make a daily read-only REST request. Scheduled GitHub Actions can be delayed or disabled by GitHub; this is a best-effort free-tier keep-alive, not an uptime guarantee.
 
-Vite is configured for this repository's Pages path (`/jbd-starr-portal/`), and React Router uses hash routing so client-side routes survive page refreshes.
+Vite uses a relative base (`./`) and React Router uses hash routing so assets and client-side routes work from the GitHub Pages project path.
 
 ## Security and free-tier notes
 
-- `cost_entries` is administrator-only. Subcontractors cannot read project financials, costs, or another subcontractor's bids. Client financials are in a separate table so client project access does not expose budget or outstanding amounts to subcontractors.
+- Clients have no row-level access to `cost_entries`, `bids`, or `time_entries`. Cost entries are administrator-only; subcontractors can see only their own bids and time entries.
 - Client change-order updates and subcontractor bid/task/time updates are additionally constrained by database triggers; presentation-level controls are not the security boundary.
-- Supabase free-tier quotas for database, storage, bandwidth, and inactivity may change. The app does not bypass those quotas; exceeding them or requiring guaranteed uptime may require a paid plan.
+- Supabase free-tier quotas for database, storage, bandwidth, and inactivity may change. The scheduled GitHub Actions ping helps prevent inactivity pauses but cannot bypass quotas or guarantee uptime.
 - GitHub Pages serves a static frontend; it does not provide server-side functions, private environment variables at runtime, scheduled jobs, or transactional email. Public inquiries are saved to Supabase, but email alerts, SMS, payment processing, and automated reminders are not represented as working features.
-- Google/review-platform imports are not included. The Reviews workspace only shows records explicitly added by an administrator; no sample or fabricated testimonials are provided.
+- Google/review-platform imports are not included.
 - Uploaded project photos and documents are stored in the private `project-files` bucket. The configured per-object upload limit is 50 MB and accepted file types are listed in the migration.
 
 ## Database field reference
 
-The migration is the source of truth for full fields, enums, checks, indexes, triggers, and RLS policies for profiles, projects, project financials, estimates, change orders, tasks, milestones, project updates, cost entries, bids, payments, time entries, messages, documents, leads, notifications, and reviews.
+The migrations define `profiles`, `projects`, `estimates`, `change_orders`, `tasks`, `milestones`, `project_updates`, `cost_entries`, `bids`, `payments`, `time_entries`, `messages`, `documents`, `leads`, and `notifications`, including their status/category constraints, indexes, triggers, and RLS policies. Generated IDs and audit timestamps are included in addition to the application fields.
