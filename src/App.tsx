@@ -526,14 +526,28 @@ function SubPage({ page, profile, refresh, refreshData }: { page: string; profil
   const [busy, setBusy] = useState(false)
   const [clockError, setClockError] = useState('')
   const openEntry = timeEntries.find(row => !row.clock_out)
+  const ownsOpenEntry = openEntry?.user_id === profile.id
   async function clock() {
     if (!supabase) return
+    if (openEntry && !ownsOpenEntry) {
+      setClockError('This open time entry belongs to another account. Clock out is disabled.')
+      return
+    }
     setBusy(true); setClockError('')
-    const result = openEntry
-      ? await supabase.from('time_entries').update({ clock_out: new Date().toISOString(), notes: notes[openEntry.id] ?? null }).eq('id', openEntry.id)
-      : await supabase.from('time_entries').insert({ user_id: profile.id, clock_in: new Date().toISOString(), project_id: projects[0]?.id ?? null })
-    if (result.error) setClockError(result.error.message)
-    else refreshData()
+    if (openEntry) {
+      const { data, error } = await supabase.from('time_entries')
+        .update({ clock_out: new Date().toISOString(), notes: notes[openEntry.id] ?? null })
+        .eq('id', openEntry.id).eq('user_id', profile.id).is('clock_out', null)
+        .select('id').maybeSingle()
+      if (error) setClockError(error.message)
+      else if (!data) setClockError('Your open time entry could not be found. Refresh and try again.')
+      else refreshData()
+    } else {
+      const { error } = await supabase.from('time_entries')
+        .insert({ user_id: profile.id, project_id: projects[0]?.id ?? null })
+      if (error) setClockError(error.message)
+      else refreshData()
+    }
     setBusy(false)
   }
   async function saveBid(id: string) {
@@ -549,7 +563,7 @@ function SubPage({ page, profile, refresh, refreshData }: { page: string; profil
     else refreshData()
   }
   return <div className="page-stack">
-    {page === 'My work' && <><section className="clock-card"><p className="eyebrow">TIME CLOCK</p><h2>{openEntry ? 'You’re currently clocked in.' : 'Ready when you are.'}</h2><p>{openEntry ? `Started ${new Intl.DateTimeFormat('en-CA', { timeStyle: 'short', timeZone: 'America/Toronto' }).format(new Date(String(openEntry.clock_in)))}` : 'Clock in when you begin work on a project.'}</p>{openEntry && <input className="clock-note" placeholder="Add a note (optional)" value={notes[openEntry.id] ?? ''} onChange={e => setNotes({ ...notes, [openEntry.id]: e.target.value })} />}<button className={`button ${openEntry ? 'button-light' : 'button-gold'}`} onClick={() => void clock()} disabled={busy}>{busy ? 'Saving…' : openEntry ? 'Clock out' : 'Clock in'}<Clock3 size={17} /></button>{clockError && <p className="form-error">{clockError}</p>}</section><section className="panel"><div className="panel-heading"><div><p className="eyebrow">OPEN OPPORTUNITIES</p><h3>Your bids</h3></div></div><BidList bids={bids} bidValue={bidValue} setBidValue={setBidValue} saveBid={saveBid} /></section><section className="panel"><div className="panel-heading"><div><p className="eyebrow">UP NEXT</p><h3>Assigned tasks</h3></div></div><TaskList tasks={tasks} completeTask={completeTask} /></section></>}
+    {page === 'My work' && <><section className="clock-card"><p className="eyebrow">TIME CLOCK</p><h2>{openEntry ? ownsOpenEntry ? 'You’re currently clocked in.' : 'An open time entry needs attention.' : 'Ready when you are.'}</h2><p>{openEntry ? `Started ${new Intl.DateTimeFormat('en-CA', { timeStyle: 'short', timeZone: 'America/Toronto' }).format(new Date(String(openEntry.clock_in)))}` : 'Clock in when you begin work on a project.'}</p>{ownsOpenEntry && openEntry && <input className="clock-note" placeholder="Add a note (optional)" value={notes[openEntry.id] ?? ''} onChange={e => setNotes({ ...notes, [openEntry.id]: e.target.value })} />}{(!openEntry || ownsOpenEntry) && <button className={`button ${openEntry ? 'button-light' : 'button-gold'}`} onClick={() => void clock()} disabled={busy}>{busy ? 'Saving…' : openEntry ? 'Clock out' : 'Clock in'}<Clock3 size={17} /></button>}{openEntry && !ownsOpenEntry && <p className="form-error">This open time entry belongs to another account. Clock out is disabled.</p>}{clockError && <p className="form-error">{clockError}</p>}</section><section className="panel"><div className="panel-heading"><div><p className="eyebrow">OPEN OPPORTUNITIES</p><h3>Your bids</h3></div></div><BidList bids={bids} bidValue={bidValue} setBidValue={setBidValue} saveBid={saveBid} /></section><section className="panel"><div className="panel-heading"><div><p className="eyebrow">UP NEXT</p><h3>Assigned tasks</h3></div></div><TaskList tasks={tasks} completeTask={completeTask} /></section></>}
     {page === 'My bids' && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">BID REQUESTS</p><h3>Your bids</h3></div></div><BidList bids={bids} bidValue={bidValue} setBidValue={setBidValue} saveBid={saveBid} /></section>}
     {page === 'Assigned tasks' && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">YOUR ASSIGNMENTS</p><h3>Tasks & punch list</h3></div></div><TaskList tasks={tasks} completeTask={completeTask} /></section>}
     {page === 'Schedule' && <CalendarPage refresh={refresh} />}
