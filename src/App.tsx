@@ -32,7 +32,8 @@ const subNav: NavItem[] = [
 ]
 const ADMIN_EMAIL = 'jbdstarr@outlook.com'
 const ADMIN_OTP_PENDING = 'jbd-admin-otp-pending'
-const ADMIN_OTP_VERIFIED = 'jbd-admin-otp-verified'
+const ADMIN_PASSWORD_UNVERIFIED = 'jbd-admin-password-unverified'
+const PASSWORD_SIGNIN_ACTIVE = 'jbd-password-signin-active'
 const LOGIN_DOOR = 'jbd-login-door'
 
 function App() {
@@ -60,12 +61,14 @@ function App() {
       } else if (verified.email.toLowerCase() === ADMIN_EMAIL && verified.role !== 'admin') {
         setError('The administrator profile has an incorrect role. Update it in Supabase before signing in.')
         setProfile(null)
-      } else if (verified.role === 'admin' && sessionStorage.getItem(ADMIN_OTP_VERIFIED) !== 'true') {
-        setError('Admin sign-in requires email verification. Sign in again to receive a code.')
+      } else if (verified.role === 'admin' && sessionStorage.getItem(ADMIN_PASSWORD_UNVERIFIED) === 'true' && sessionStorage.getItem(ADMIN_OTP_PENDING) !== 'true') {
+        setError('Admin sign-in requires email verification. Sign in again to receive the verification email.')
         setProfile(null)
         await supabase.auth.signOut()
       } else {
         sessionStorage.removeItem(LOGIN_DOOR)
+        sessionStorage.removeItem(ADMIN_OTP_PENDING)
+        sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
         setProfile(verified)
       }
     }
@@ -75,10 +78,12 @@ function App() {
   useEffect(() => {
     void loadProfile()
     if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
         setProfile(null)
         setLoading(false)
+      } else if (event === 'SIGNED_IN' && sessionStorage.getItem(PASSWORD_SIGNIN_ACTIVE) !== 'true') {
+        window.setTimeout(() => void loadProfile(), 0)
       }
     })
     return () => subscription.unsubscribe()
@@ -94,7 +99,8 @@ function App() {
   if (!profile) return <Login error={error} onLogin={loadProfile} onSignOut={async () => {
     sessionStorage.removeItem(LOGIN_DOOR)
     sessionStorage.removeItem(ADMIN_OTP_PENDING)
-    sessionStorage.removeItem(ADMIN_OTP_VERIFIED)
+    sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
+    sessionStorage.removeItem(PASSWORD_SIGNIN_ACTIVE)
     if (supabase) await supabase.auth.signOut()
   }} />
   const root = profile.role === 'admin' ? '/admin' : profile.role === 'client' ? '/client' : '/subcontractor'
@@ -102,7 +108,8 @@ function App() {
   return <Portal profile={profile} onSignOut={async () => {
     sessionStorage.removeItem(LOGIN_DOOR)
     sessionStorage.removeItem(ADMIN_OTP_PENDING)
-    sessionStorage.removeItem(ADMIN_OTP_VERIFIED)
+    sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
+    sessionStorage.removeItem(PASSWORD_SIGNIN_ACTIVE)
     if (supabase) await supabase.auth.signOut()
     setProfile(null)
     navigate('/')
@@ -129,44 +136,56 @@ function Login({ error, onLogin, onSignOut }: { error: string; onLogin: () => vo
     if (!supabase) { setMessage('Portal setup is incomplete. Add your Supabase URL and anon key to the deployment environment.'); return }
     setBusy(true); setMessage('')
     sessionStorage.setItem(LOGIN_DOOR, mode)
+    sessionStorage.setItem(PASSWORD_SIGNIN_ACTIVE, 'true')
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password })
     if (authError) {
       sessionStorage.removeItem(LOGIN_DOOR)
+      sessionStorage.removeItem(PASSWORD_SIGNIN_ACTIVE)
       setMessage(authError.message)
     } else {
       const { data: row, error: roleError } = await supabase
         .from('profiles').select('role').eq('id', data.user.id).single()
       if (roleError) {
         sessionStorage.removeItem(LOGIN_DOOR)
+        sessionStorage.removeItem(PASSWORD_SIGNIN_ACTIVE)
         await supabase.auth.signOut()
         setMessage(roleError.message)
-      } else if (row?.role !== mode) {
-        const registeredRole = row?.role as Role | undefined
-        if (registeredRole) {
-          setMessage(`This account is registered as ${registeredRole === 'subcontractor' ? 'Subcontractor' : registeredRole[0].toUpperCase() + registeredRole.slice(1)}. Sign out to use a different account.`)
-        } else {
-          sessionStorage.removeItem(LOGIN_DOOR)
-          await supabase.auth.signOut()
-          setMessage('The account profile could not be found. Contact the portal administrator.')
-        }
-      } else if (mode === 'admin') {
-        const { error: otpError } = await supabase.auth.signInWithOtp({
-          email: ADMIN_EMAIL,
-          options: { shouldCreateUser: false },
-        })
-        if (otpError) {
-          await supabase.auth.signOut()
-          sessionStorage.removeItem(LOGIN_DOOR)
-          setMessage(otpError.message)
-        } else {
-          sessionStorage.setItem(ADMIN_OTP_PENDING, 'true')
-          await supabase.auth.signOut()
-          setPendingAdminOtp(true)
-          setMessage(`A verification code was sent to ${ADMIN_EMAIL}.`)
-        }
       } else {
-        sessionStorage.removeItem(LOGIN_DOOR)
-        onLogin()
+        if (row?.role === 'admin') sessionStorage.setItem(ADMIN_PASSWORD_UNVERIFIED, 'true')
+        sessionStorage.removeItem(PASSWORD_SIGNIN_ACTIVE)
+        if (row?.role !== mode) {
+          const registeredRole = row?.role as Role | undefined
+          if (registeredRole) {
+            setMessage(`This account is registered as ${registeredRole === 'subcontractor' ? 'Subcontractor' : registeredRole[0].toUpperCase() + registeredRole.slice(1)}. Sign out to use a different account.`)
+          } else {
+            sessionStorage.removeItem(LOGIN_DOOR)
+            await supabase.auth.signOut()
+            setMessage('The account profile could not be found. Contact the portal administrator.')
+          }
+        } else if (mode === 'admin') {
+          const { error: otpError } = await supabase.auth.signInWithOtp({
+            email: ADMIN_EMAIL,
+            options: {
+              shouldCreateUser: false,
+              emailRedirectTo: 'https://portal.jbdstarr.ca',
+            },
+          })
+          if (otpError) {
+            await supabase.auth.signOut()
+            sessionStorage.removeItem(LOGIN_DOOR)
+            sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
+            setMessage(otpError.message)
+          } else {
+            sessionStorage.setItem(ADMIN_OTP_PENDING, 'true')
+            sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
+            await supabase.auth.signOut()
+            setPendingAdminOtp(true)
+            setMessage(`A verification email was sent to ${ADMIN_EMAIL}. Open its sign-in link to continue, or enter the code if the email includes one.`)
+          }
+        } else {
+          sessionStorage.removeItem(LOGIN_DOOR)
+          onLogin()
+        }
       }
     }
     setBusy(false)
@@ -186,7 +205,7 @@ function Login({ error, onLogin, onSignOut }: { error: string; onLogin: () => vo
       setMessage(otpError.message)
     } else {
       sessionStorage.removeItem(ADMIN_OTP_PENDING)
-      sessionStorage.setItem(ADMIN_OTP_VERIFIED, 'true')
+      sessionStorage.removeItem(ADMIN_PASSWORD_UNVERIFIED)
       sessionStorage.removeItem(LOGIN_DOOR)
       setPendingAdminOtp(false)
       onLogin()
@@ -200,9 +219,12 @@ function Login({ error, onLogin, onSignOut }: { error: string; onLogin: () => vo
     setMessage('')
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email: ADMIN_EMAIL,
-      options: { shouldCreateUser: false },
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: 'https://portal.jbdstarr.ca',
+      },
     })
-    setMessage(otpError ? otpError.message : `A new verification code was sent to ${ADMIN_EMAIL}.`)
+    setMessage(otpError ? otpError.message : `A new verification email was sent to ${ADMIN_EMAIL}.`)
     setBusy(false)
   }
 
@@ -238,11 +260,11 @@ function Login({ error, onLogin, onSignOut }: { error: string; onLogin: () => vo
           <label>Password<div className="password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
           <button type="button" className="text-button forgot-password" disabled={busy} onClick={() => void resetPassword()}>Forgot password?</button>
         </> : <>
-          <p className="muted">Enter the one-time code sent to <strong>{ADMIN_EMAIL}</strong>.</p>
-          <label>Verification code<input type="text" inputMode="numeric" autoComplete="one-time-code" required value={otp} onChange={e => setOtp(e.target.value)} placeholder="Enter your code" /></label>
-          <button type="button" className="text-button forgot-password" disabled={busy} onClick={() => void resendAdminOtp()}>Resend code</button>
+          <p className="muted">Open the sign-in link sent to <strong>{ADMIN_EMAIL}</strong> to continue. If your email includes a one-time code, enter it below instead.</p>
+          <label>One-time code<input type="text" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="Enter code if provided" /></label>
+          <button type="button" className="text-button forgot-password" disabled={busy} onClick={() => void resendAdminOtp()}>Resend verification email</button>
         </>}
-        {message && <p className={message.startsWith('A verification code') || message.startsWith('A new verification code') || message.startsWith('If an account exists') ? 'form-success' : 'form-error'} role={message.startsWith('A verification code') || message.startsWith('A new verification code') || message.startsWith('If an account exists') ? 'status' : 'alert'}>{message}</p>}
+        {message && <p className={message.startsWith('A verification email') || message.startsWith('A new verification email') || message.startsWith('If an account exists') ? 'form-success' : 'form-error'} role={message.startsWith('A verification email') || message.startsWith('A new verification email') || message.startsWith('If an account exists') ? 'status' : 'alert'}>{message}</p>}
         {message.startsWith('This account is registered as ') && <button className="button button-light full-width" type="button" onClick={() => { void onSignOut(); setMessage('You have been signed out.') }}><LogOut size={15} />Sign out</button>}
         <button className="button button-dark full-width" type="submit" disabled={busy}>{busy ? pendingAdminOtp ? 'Verifying…' : 'Signing in…' : pendingAdminOtp ? 'Verify code' : 'Sign in'}<ChevronRight size={17} /></button>
         {pendingAdminOtp && <button type="button" className="text-button" onClick={() => { void onSignOut(); setPendingAdminOtp(false); setOtp(''); setMessage('') }}>Back to sign in</button>}
