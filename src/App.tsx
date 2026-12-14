@@ -100,6 +100,9 @@ function App() {
   const root = profile.role === 'admin' ? '/admin' : profile.role === 'client' ? '/client' : '/subcontractor'
   if (!location.pathname.startsWith(root)) navigate(root, { replace: true })
   return <Portal profile={profile} onSignOut={async () => {
+    sessionStorage.removeItem(LOGIN_DOOR)
+    sessionStorage.removeItem(ADMIN_OTP_PENDING)
+    sessionStorage.removeItem(ADMIN_OTP_VERIFIED)
     if (supabase) await supabase.auth.signOut()
     setProfile(null)
     navigate('/')
@@ -128,17 +131,22 @@ function Login({ error, onLogin, onSignOut }: { error: string; onLogin: () => vo
     sessionStorage.setItem(LOGIN_DOOR, mode)
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password })
     if (authError) {
+      sessionStorage.removeItem(LOGIN_DOOR)
       setMessage(authError.message)
     } else {
       const { data: row, error: roleError } = await supabase
         .from('profiles').select('role').eq('id', data.user.id).single()
       if (roleError) {
+        sessionStorage.removeItem(LOGIN_DOOR)
+        await supabase.auth.signOut()
         setMessage(roleError.message)
       } else if (row?.role !== mode) {
         const registeredRole = row?.role as Role | undefined
         if (registeredRole) {
           setMessage(`This account is registered as ${registeredRole === 'subcontractor' ? 'Subcontractor' : registeredRole[0].toUpperCase() + registeredRole.slice(1)}. Sign out to use a different account.`)
         } else {
+          sessionStorage.removeItem(LOGIN_DOOR)
+          await supabase.auth.signOut()
           setMessage('The account profile could not be found. Contact the portal administrator.')
         }
       } else if (mode === 'admin') {

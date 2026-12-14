@@ -34,7 +34,7 @@ A mobile-first construction project portal for JBD Starr, built with React, Type
    ```
 
    You can find the project UUID in the `projects` table. Alternatively, bind the project to the client's Auth user ID using `client_user_id`.
-5. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://portal.jbdstarr.ca` and add it to the allowed redirect URLs. Password reset links redirect to that address.
+5. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://portal.jbdstarr.ca` and add it to the allowed redirect URLs. Password reset links redirect to that address. For the admin one-time code to arrive as a code (rather than only a magic link), make sure **Authentication → Email Templates → Magic Link** includes `{{ .Token }}`.
 6. For sample records, optionally run `supabase/seed.sql`. Its test project has no invented client identity; set its `client_email` to the test client's Auth email as above. Replace the sample subcontractor email in the task and bid rows with the test subcontractor account to test those screens.
 7. The seed contains fictional records explicitly labelled for testing. Remove them with `delete from public.projects where name = 'TEST PROJECT — DELETE ME';` and delete the sample lead separately (`delete from public.leads where email = 'portal-test@example.invalid';`). Project-related records cascade on project deletion.
 
