@@ -17,17 +17,25 @@ A mobile-first construction project portal for JBD Starr, built with React, Type
 1. Create a Supabase project on the free plan and open its SQL Editor.
 2. Run `supabase/migrations/20261213000000_initial_schema.sql`.
 3. Create the administrator Auth user with the exact email `jbdstarr@outlook.com`. A database trigger creates its profile as an admin. Do not grant the admin role to any other user.
-4. Create client and subcontractor accounts in Supabase Auth. New accounts are assigned the client role by default; change a subcontractor profile role from the SQL Editor:
+4. To test the client and subcontractor portals, create one account for each from **Authentication → Users → Add user** (or sign them up through your approved account-creation flow). Use a test email address and password for each account, then set the subcontractor's profile role in the SQL Editor; new profiles default to `client`:
 
    ```sql
    update public.profiles
    set role = 'subcontractor'
-   where lower(email) = lower('the-subcontractor-email@example.com');
+   where lower(email) = lower('test-subcontractor@example.com');
    ```
 
-   To connect a client account to a project, set either `client_user_id` or `client_email` on that project. Use a user id for the strongest account binding.
-5. In Supabase Authentication settings, configure the site URL and redirect URL for your GitHub Pages origin, for example `https://jbdstarr.github.io`.
-6. For sample records, optionally run `supabase/seed.sql`. Its test project has no invented client identity. Replace the sample subcontractor email in the task and bid rows with a real subcontractor account to test those screens.
+   To show a project in the client portal, set its `client_email` to the client's Auth email. For example:
+
+   ```sql
+   update public.projects
+   set client_email = 'test-client@example.com'
+   where id = 'your-project-uuid';
+   ```
+
+   You can find the project UUID in the `projects` table. Alternatively, bind the project to the client's Auth user ID using `client_user_id`.
+5. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://portal.jbdstarr.ca` and add it to the allowed redirect URLs. Password reset links redirect to that address.
+6. For sample records, optionally run `supabase/seed.sql`. Its test project has no invented client identity; set its `client_email` to the test client's Auth email as above. Replace the sample subcontractor email in the task and bid rows with the test subcontractor account to test those screens.
 7. The seed contains fictional records explicitly labelled for testing. Remove them with `delete from public.projects where name = 'TEST PROJECT — DELETE ME';` and delete the sample lead separately (`delete from public.leads where email = 'portal-test@example.invalid';`). Project-related records cascade on project deletion.
 
 ## Configure and run locally
