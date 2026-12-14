@@ -19,4 +19,5 @@ jobs:
         run: |
           curl --fail --silent --show-error --output /dev/null \
             --header "apikey: ${SUPABASE_ANON_KEY}" \
+            --header "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
             "${SUPABASE_URL%/}/rest/v1/"
